@@ -97,7 +97,7 @@
     <div id="deleteMessage"></div>
   </div>
 
-  <p class="support">
+  <p class="support" id="signInHelp" hidden>
     Trouble signing in, or would rather we handle this for you?<br />
     Email <a href="mailto:support@amsbinnovations.com">support@amsbinnovations.com</a> from the address on your account and
     we'll process the deletion manually within a reasonable time.
@@ -124,6 +124,7 @@
     }
   }
   el(supabase ? "signInCard" : "emailCard").hidden = false;
+  el("signInHelp").hidden = !supabase;
 
   const signInCard = el("signInCard");
   const deleteCard = el("deleteCard");
