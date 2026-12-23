@@ -1,0 +1,186 @@
+<!doctype html>
+<!--
+  Web account deletion for Kids MathBloom. Until the two Supabase values in the script below are set,
+  the page offers deletion by email only. Use the publishable key, never a secret or service-role key.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Delete your Kids MathBloom account</title>
+<style>
+  :root {
+    --cream: #FFF9F1; --ink: #263238; --purple: #7654D4; --green: #239B70;
+    --muted: #66706F; --white: #FFFFFF; --coral: #FF826E; --danger: #A33B31;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--cream); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex; justify-content: center; padding: 24px 16px 64px;
+  }
+  main { max-width: 480px; width: 100%; }
+  h1 { font-size: 28px; font-weight: 900; margin: 8px 0 4px; }
+  p.lead { color: var(--muted); font-size: 15px; line-height: 1.5; margin: 0 0 20px; }
+  .card {
+    background: var(--white); border-radius: 22px; padding: 22px; margin-bottom: 16px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+  }
+  label { display: block; font-weight: 800; font-size: 14px; margin: 14px 0 6px; }
+  label:first-of-type { margin-top: 0; }
+  input[type="email"], input[type="password"] {
+    width: 100%; padding: 13px 14px; border: 2px solid #E6E0D7; border-radius: 15px;
+    font-size: 16px; color: var(--ink);
+  }
+  button {
+    width: 100%; padding: 15px; border: none; border-radius: 17px; font-weight: 900;
+    font-size: 16px; cursor: pointer; margin-top: 16px;
+  }
+  button.primary { background: var(--purple); color: var(--white); }
+  button.danger { background: var(--danger); color: var(--white); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .msg { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4; }
+  .msg.error { background: #FFF2DD; color: var(--danger); }
+  .msg.success { background: #DDF7EA; color: var(--green); }
+  .confirm-row { display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; }
+  .confirm-row input { margin-top: 3px; }
+  .confirm-row label { margin: 0; font-weight: 600; font-size: 14px; }
+  .signed-in { font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+  .support { font-size: 13px; color: var(--muted); text-align: center; margin-top: 28px; line-height: 1.6; }
+  .support a { color: var(--purple); font-weight: 700; text-decoration: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Delete your Kids MathBloom account</h1>
+  <p class="lead">
+    This permanently deletes your parent account and all of your family's data stored in our
+    cloud backup — learner profiles, practice history, and scores. This cannot be undone.
+    It does not remove data saved only on a device; use the app's "Reset data on this device"
+    option for that.
+  </p>
+  <p class="lead">
+    Kids MathBloom is made by AMSB Innovations. Deleting your account does not cancel a
+    subscription, so cancel it in Google Play or the App Store. Purchase records held by the store
+    and by our subscription provider, RevenueCat, are not erased here. See the
+    <a href="privacy.html">Privacy Policy</a>.
+  </p>
+
+  <div class="card" id="emailCard" hidden>
+    <p style="margin:0;">To delete your account and its data, email
+    <a href="mailto:support@amsbinnovations.com?subject=Delete%20my%20Kids%20MathBloom%20account">support@amsbinnovations.com</a>
+    from the address on your account, with the subject "Delete my Kids MathBloom account". We will reply
+    to confirm when it is done.</p>
+  </div>
+
+  <div class="card" id="signInCard" hidden>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" inputmode="email" />
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" />
+    <button class="primary" id="signInButton" type="button">Sign in</button>
+    <div id="signInMessage"></div>
+  </div>
+
+  <div class="card" id="deleteCard" hidden>
+    <p class="signed-in" id="signedInAs"></p>
+    <p class="lead" style="margin:0 0 4px;">
+      Deleting is permanent. Your family's cloud profiles, practice history, and scores will be
+      gone immediately, and you'll be signed out everywhere.
+    </p>
+    <div class="confirm-row">
+      <input type="checkbox" id="confirmCheckbox" />
+      <label for="confirmCheckbox">I understand this cannot be undone.</label>
+    </div>
+    <button class="danger" id="deleteButton" type="button" disabled>Permanently delete my account</button>
+    <div id="deleteMessage"></div>
+  </div>
+
+  <p class="support">
+    Trouble signing in, or would rather we handle this for you?<br />
+    Email <a href="mailto:support@amsbinnovations.com">support@amsbinnovations.com</a> from the address on your account and
+    we'll process the deletion manually within a reasonable time.
+  </p>
+</main>
+
+<script type="module">
+  // --- FILL THESE IN BEFORE DEPLOYING (see the comment block at the top of this file) ---
+  const SUPABASE_URL = "REPLACE_WITH_PRODUCTION_SUPABASE_URL";
+  const SUPABASE_ANON_KEY = "REPLACE_WITH_PRODUCTION_SUPABASE_PUBLISHABLE_KEY";
+  // ---------------------------------------------------------------------------------------
+
+  const el = (id) => document.getElementById(id);
+  const configured = !SUPABASE_URL.startsWith("REPLACE_") && !SUPABASE_ANON_KEY.startsWith("REPLACE_");
+  let supabase = null;
+  if (configured) {
+    try {
+      const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2.119.0");
+      supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      });
+    } catch (error) {
+      console.error(error);
+    }
+  }
+  el(supabase ? "signInCard" : "emailCard").hidden = false;
+
+  const signInCard = el("signInCard");
+  const deleteCard = el("deleteCard");
+  const signInButton = el("signInButton");
+  const signInMessage = el("signInMessage");
+  const deleteButton = el("deleteButton");
+  const deleteMessage = el("deleteMessage");
+  const confirmCheckbox = el("confirmCheckbox");
+  const signedInAs = el("signedInAs");
+
+  function showMessage(target, text, kind) {
+    target.innerHTML = "";
+    if (!text) return;
+    const div = document.createElement("div");
+    div.className = `msg ${kind}`;
+    div.setAttribute("role", kind === "error" ? "alert" : "status");
+    div.textContent = text;
+    target.appendChild(div);
+  }
+
+  confirmCheckbox.addEventListener("change", () => {
+    deleteButton.disabled = !confirmCheckbox.checked;
+  });
+
+  signInButton.addEventListener("click", async () => {
+    const email = el("email").value.trim();
+    const password = el("password").value;
+    if (!email || !password) {
+      showMessage(signInMessage, "Enter your email and password.", "error");
+      return;
+    }
+    signInButton.disabled = true;
+    showMessage(signInMessage, "", "");
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    signInButton.disabled = false;
+    if (error) {
+      showMessage(signInMessage, error.message, "error");
+      return;
+    }
+    signedInAs.textContent = `Signed in as ${data.user.email}`;
+    signInCard.hidden = true;
+    deleteCard.hidden = false;
+  });
+
+  deleteButton.addEventListener("click", async () => {
+    deleteButton.disabled = true;
+    showMessage(deleteMessage, "", "");
+    const { error } = await supabase.functions.invoke("delete-account", { method: "POST" });
+    if (error) {
+      showMessage(deleteMessage, error.message ?? "Something went wrong. Please try again or email us.", "error");
+      deleteButton.disabled = false;
+      return;
+    }
+    await supabase.auth.signOut();
+    deleteCard.innerHTML =
+      '<p class="msg success" role="status">Your account and all family data have been deleted.</p>';
+  });
+</script>
+</body>
+</html>
